@@ -80,7 +80,7 @@ const cfg=()=>({
  user:(localStorage.getItem('gh_user')||'noyonislamnsda').trim(),
  repo:(localStorage.getItem('gh_repo')||'savings').trim(),
  branch:(localStorage.getItem('gh_branch')||'main').trim()||'main',
- token:(localStorage.getItem('gh_token')||'').trim()
+ token:new URLSearchParams(location.search).has('readonly')?'':(localStorage.getItem('gh_token')||'').trim()
 });
 function setStatus(msg,type){const el=document.getElementById('syncStatus');el.textContent=msg;el.className='sync-status '+(type||'');}
 function errMsg(status){
@@ -94,21 +94,21 @@ function headers(token){const h={'Accept':'application/vnd.github+json','X-GitHu
 function apiUrl(c){return 'https://api.github.com/repos/'+encodeURIComponent(c.user)+'/'+encodeURIComponent(c.repo)+'/contents/data.json';}
 function encodeB64(str){const bytes=new TextEncoder().encode(str);let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin);}
 function decodeB64(b64){const bin=atob(b64.replace(/\s/g,''));const bytes=Uint8Array.from(bin,ch=>ch.charCodeAt(0));return new TextDecoder().decode(bytes);}
-async function fetchDataFile(c){
+async function fetchPublic(c){try{const r=await fetch(apiUrl(c)+'?ref='+encodeURIComponent(c.branch)+'&t='+Date.now(),{headers:headers(''),cache:'no-store'});if(r.ok)return r;}catch(e){} try{const r=await fetch('https://raw.githubusercontent.com/'+encodeURIComponent(c.user)+'/'+encodeURIComponent(c.repo)+'/'+encodeURIComponent(c.branch)+'/data.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();return{ok:true,status:200,json:async()=>({sha:fileSha,content:encodeB64(JSON.stringify(j))})};}}catch(e){} return fetchDataFile(c);} async function fetchDataFile(c){
  return fetch(apiUrl(c)+'?ref='+encodeURIComponent(c.branch)+'&t='+Date.now(),{headers:headers(c.token),cache:'no-store'});
 }
 async function loadFromGitHub(){
  const c=cfg();
  setStatus('⏳ GitHub থেকে ডেটা লোড হচ্ছে...');
  try{
-  const res=await fetchDataFile(c);
+  const res=await fetchPublic(c);
   if(res.status===404){fileSha=null;setStatus(c.token?'✅ কানেক্টেড — data.json এখনো নেই, প্রথম সেভে তৈরি হবে':'⚠️ টোকেন দেওয়া নেই — ⚙️ GitHub সেটআপে টোকেন দিন',c.token?'online':'error');renderGrid();return;}
   if(!res.ok){setStatus(errMsg(res.status),'error');renderGrid();return;}
   const data=await res.json();fileSha=data.sha;
   const parsed=JSON.parse(decodeB64(data.content));
   completed=new Set((parsed.completed||[]).map(Number));
   localStorage.setItem('savings365_completed',JSON.stringify([...completed]));
-  setStatus('✅ GitHub-এর সাথে সিঙ্ক আছে','online');
+  setStatus(c.token?'✅ GitHub-এর সাথে সিঙ্ক আছে':'✅ ডেটা লোড হয়েছে (টোকেন ছাড়া শুধু দেখা যাবে)','online');
  }catch(e){setStatus('❌ নেটওয়ার্ক সমস্যা: '+e.message,'error');}
  renderGrid();
 }
@@ -117,11 +117,11 @@ async function saveToGitHub(retry){
  if(!c.token){setStatus('⚠️ টোকেন দেওয়া নেই — ⚙️ GitHub সেটআপে টোকেন দিন','error');openModal();return false;}
  setStatus('⏳ GitHub-এ সেভ হচ্ছে...');
  try{
-  if(!fileSha){const chk=await fetchDataFile(c);if(chk.ok){fileSha=(await chk.json()).sha;}else if(chk.status!==404){setStatus(errMsg(chk.status),'error');return false;}}
+  if(!fileSha){const chk=await fetchPublic(c);if(chk.ok){fileSha=(await chk.json()).sha;}else if(chk.status!==404){setStatus(errMsg(chk.status),'error');return false;}}
   const payload={message:'Update savings data',branch:c.branch,content:encodeB64(JSON.stringify({completed:[...completed].sort((a,b)=>a-b),updated:new Date().toISOString()},null,2))};
   if(fileSha)payload.sha=fileSha;
   const res=await fetch(apiUrl(c),{method:'PUT',headers:{...headers(c.token),'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  if((res.status===409||res.status===422)&&!retry){fileSha=null;const chk=await fetchDataFile(c);if(chk.ok)fileSha=(await chk.json()).sha;return saveToGitHub(true);}
+  if((res.status===409||res.status===422)&&!retry){fileSha=null;const chk=await fetchPublic(c);if(chk.ok)fileSha=(await chk.json()).sha;return saveToGitHub(true);}
   if(!res.ok){setStatus(errMsg(res.status),'error');return false;}
   const data=await res.json();fileSha=data.content.sha;
   setStatus('✅ GitHub-এ সেভ হয়েছে ('+new Date().toLocaleTimeString('bn-BD')+')','online');
