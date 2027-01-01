@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>৩৬৫ দিনের টাকা জমানোর চ্যালেঞ্জ (GitHub Sync)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --primary: #10b981;
+            --primary-dark: #059669;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --danger: #ef4444;
+            --accent: #3b82f6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Hind Siliguri', sans-serif; }
+        body { background: var(--bg); color: var(--text); padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+        
+        /* Sidebar */
+        .sidebar { background: var(--card); padding: 20px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); position: sticky; top: 20px; height: fit-content; }
+        .sidebar h1 { font-size: 20px; color: var(--primary-dark); margin-bottom: 5px; }
+        .sync-status { font-size: 13px; padding: 6px 10px; border-radius: 8px; margin-bottom: 15px; display: inline-block; background: #e2e8f0; color: #334155; }
+        .sync-status.online { background: #d1fae5; color: #065f46; }
+        .sync-status.error { background: #fee2e2; color: #991b1b; }
+        
+        .stat-box { background: #f8fafc; padding: 12px 15px; border-radius: 12px; margin-bottom: 12px; border: 1px solid var(--border); }
+        .stat-label { font-size: 13px; color: var(--muted); }
+        .stat-value { font-size: 22px; font-weight: 700; color: var(--text); }
+        .stat-value.green { color: var(--primary-dark); }
+        
+        .progress-container { background: #e2e8f0; border-radius: 99px; height: 12px; overflow: hidden; margin: 10px 0 5px; }
+        .progress-bar { background: linear-gradient(90deg, #10b981, #059669); height: 100%; width: 0%; transition: 0.4s; }
+        .progress-text { font-size: 13px; text-align: right; color: var(--muted); font-weight: 600; }
+
+        .btn { width: 100%; padding: 10px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; transition: 0.2s; }
+        .btn-setup { background: var(--accent); color: white; }
+        .btn-setup:hover { background: #2563eb; }
+        .btn-refresh { background: #f1f5f9; color: var(--text); border: 1px solid var(--border); }
+        .btn-reset { background: #fee2e2; color: var(--danger); }
+
+        /* Main Area */
+        .main { background: var(--card); padding: 20px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; justify-content: space-between; align-items: center; }
+        .search-input { padding: 10px 15px; border: 1px solid var(--border); border-radius: 10px; font-size: 15px; width: 220px; outline: none; }
+        .filter-btns { display: flex; gap: 8px; }
+        .filter-btn { padding: 8px 14px; border: 1px solid var(--border); background: #fff; border-radius: 8px; cursor: pointer; font-size: 14px; }
+        .filter-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(75px, 1fr)); gap: 10px; }
+        .amount-card { background: #f8fafc; border: 2px solid var(--border); border-radius: 12px; padding: 14px 5px; text-align: center; cursor: pointer; transition: 0.2s; user-select: none; }
+        .amount-card:hover:not(.disabled) { border-color: var(--primary); transform: translateY(-2px); background: #ecfdf5; }
+        .amount-card .num { font-size: 18px; font-weight: 700; color: var(--text); }
+        .amount-card .sub { font-size: 11px; color: var(--muted); }
+        .amount-card.disabled { background: var(--primary); border-color: var(--primary-dark); color: white; cursor: not-allowed; opacity: 0.9; pointer-events: none; }
+        .amount-card.disabled .num, .amount-card.disabled .sub { color: white; }
+
+        /* Modal */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; padding: 15px; }
+        .modal { background: white; padding: 24px; border-radius: 16px; max-width: 420px; width: 100%; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal h2 { font-size: 20px; margin-bottom: 10px; }
+        .modal p { font-size: 14px; color: var(--muted); margin-bottom: 15px; line-height: 1.5; }
+        .modal input { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+        .modal-actions { display: flex; gap: 10px; margin-top: 15px; }
+        .modal-actions .btn { margin-top: 0; }
+
+        @media (max-width: 850px) {
+            .container { grid-template-columns: 1fr; }
+            .sidebar { position: static; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <h1>৩৬৫ দিনের চ্যালেঞ্জ</h1>
+        <div id="syncStatus" class="sync-status">লোড হচ্ছে...</div>
+
+        <div class="stat-box">
+            <div class="stat-label">মোট জমানো টাকা</div>
+            <div class="stat-value green">৳ <span id="savedAmount">0</span></div>
+            <div class="stat-label" style="margin-top:4px;">টার্গেট: ৳ ৬৬,৭৯৫</div>
+        </div>
+
+        <div class="stat-box">
+            <div class="stat-label">সম্পন্ন হয়েছে / বাকি আছে</div>
+            <div class="stat-value"><span id="completedDays">0</span> দিন / <span id="remainingDays">365</span> দিন</div>
+            <div class="progress-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="progress-text"><span id="progressPercent">0</span>% সম্পন্ন</div>
+        </div>
+
+        <button class="btn btn-setup" onclick="openConfigModal()">⚙️ GitHub সেটআপ</button>
+        <button class="btn btn-refresh" onclick="loadFromGitHub()">🔄 রিফ্রেশ / সিঙ্ক করুন</button>
+        <button class="btn btn-reset" onclick="resetAll()">🗑️ সব রিসেট করুন</button>
+    </aside>
+
+    <!-- Main Grid -->
+    <main class="main">
+        <div class="controls">
+            <input type="number" id="searchInput" class="search-input" placeholder="টাকার পরিমাণ খুঁজুন (যেমন: 365)..." oninput="renderGrid()">
+            <div class="filter-btns">
+                <button class="filter-btn active" onclick="setFilter('all', this)">সবগুলো</button>
+                <button class="filter-btn" onclick="setFilter('pending', this)">বাকি আছে</button>
+                <button class="filter-btn" onclick="setFilter('done', this)">জমা হয়েছে</button>
+            </div>
+        </div>
+        <div class="grid" id="grid"></div>
+    </main>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="confirmModal">
+    <div class="modal">
+        <h2>নিশ্চিত করুন</h2>
+        <p id="confirmText"></p>
+        <div class="modal-actions">
+            <button class="btn btn-refresh" onclick="closeModal('confirmModal')">বাতিল</button>
+            <button class="btn btn-setup" style="background: var(--primary);" id="confirmBtn">হ্যাঁ, জমা দিলাম</button>
+        </div>
+    </div>
+</div>
+
+<!-- GitHub Config Modal -->
+<div class="modal-overlay" id="configModal">
+    <div class="modal">
+        <h2>GitHub সিঙ্ক সেটআপ</h2>
+        <p>যেকোনো ডিভাইস থেকে ডেটা সেভ ও আপডেট করতে আপনার GitHub রিপোজিটরির তথ্য দিন। (এটি শুধু আপনার ব্রাউজারে সেভ থাকবে)</p>
+        <input type="text" id="ghUser" placeholder="GitHub Username (যেমন: learningitbd)">
+        <input type="text" id="ghRepo" placeholder="Repository Name (যেমন: saving-365)">
+        <input type="password" id="ghToken" placeholder="Personal Access Token (repo permission সহ)">
+        <div class="modal-actions">
+            <button class="btn btn-refresh" onclick="closeModal('configModal')">বন্ধ করুন</button>
+            <button class="btn btn-setup" onclick="saveConfig()">সেভ ও কানেক্ট করুন</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const TOTAL_DAYS = 365;
+    const TOTAL_TARGET = (TOTAL_DAYS * (TOTAL_DAYS + 1)) / 2; // 66795
+    let completedSet = new Set();
+    let currentFilter = 'all';
+    let fileSha = null;
+    const DATA_FILE = 'data.json';
+
+    // Load saved config from localStorage
+    function getConfig() {
+        return {
+            user: localStorage.getItem('gh_user') || '',
+            repo: localStorage.getItem('gh_repo') || '',
+            token: localStorage.getItem('gh_token') || ''
+        };
+    }
+
+    function setStatus(text, type = '') {
+        const el = document.getElementById('syncStatus');
+        el.innerText = text;
+        el.className = 'sync-status ' + type;
+    }
+
+    // Fetch data.json from GitHub API
+    async function loadFromGitHub() {
+        const { user, repo, token } = getConfig();
+        if (!user || !repo) {
+            // Fallback to localStorage if GitHub not configured
+            const localData = JSON.parse(localStorage.getItem('saving365_local') || '[]');
+            completedSet = new Set(localData);
+            setStatus('লোকাল মোড (GitHub সেটআপ করুন)', '');
+            updateStats();
+            renderGrid();
+            return;
+        }
+
+        setStatus('GitHub থেকে ডেটা আনা হচ্ছে...', '');
+        try {
+            const headers = { 'Accept': 'application/vnd.github.v3+json' };
+            if (token) headers['Authorization'] = `token ${token}`;
+
+            const res = await fetch(`https://api.github.com/repos/${user}/${repo}/contents/${DATA_FILE}?t=${Date.now()}`, { headers });
+            if (res.status === 404) {
+                completedSet = new Set();
+                fileSha = null;
+                setStatus('নতুন ডেটা ফাইল তৈরি হবে', 'online');
+            } else if (res.ok) {
+                const json = await res.json();
+                fileSha = json.sha;
+                const decoded = JSON.parse(atob(json.content));
+                completedSet = new Set(decoded.completed || []);
+                setStatus('GitHub-এর সাথে সিঙ্ক করা আছে ✓', 'online');
+            } else {
+                throw new Error('GitHub Error');
+            }
+        } catch (err) {
+            setStatus('সিঙ্ক ব্যর্থ (তথ্য চেক করুন)', 'error');
+        }
+        updateStats();
+        renderGrid();
+    }
+
+    // Save data.json back to GitHub API
+    async function saveToGitHub() {
+        const completedArray = Array.from(completedSet).sort((a, b) => a - b);
+        localStorage.setItem('saving365_local', JSON.stringify(completedArray));
+
+        const { user, repo, token } = getConfig();
+        if (!user || !repo || !token) {
+            setStatus('লোকালে সেভ হয়েছে (GitHub টোকেন নেই)', '');
+            return;
+        }
+
+        setStatus('GitHub-এ সেভ হচ্ছে...', '');
+        try {
+            const content = btoa(JSON.stringify({ completed: completedArray, updated: new Date().toISOString() }, null, 2));
+            const body = {
+                message: `Update savings progress (${completedArray.length}/365)`,
+                content: content
+            };
+            if (fileSha) body.sha = fileSha;
+
+            const res = await fetch(`https://api.github.com/repos/${user}/${repo}/contents/${DATA_FILE}`, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `token ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(body)
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                fileSha = data.content.sha;
+                setStatus('GitHub-এ সেভ সফল হয়েছে ✓', 'online');
+            } else {
+                setStatus('সেভ করতে সমস্যা হয়েছে (Token চেক করুন)', 'error');
+            }
+        } catch (err) {
+            setStatus('ইন্টারনেট বা টোকেন সমস্যা', 'error');
+        }
+    }
+
+    function updateStats() {
+        let saved = 0;
+        completedSet.forEach(num => saved += num);
+        const days = completedSet.size;
+        const remaining = TOTAL_DAYS - days;
+        const percent = ((saved / TOTAL_TARGET) * 100).toFixed(2);
+
+        document.getElementById('savedAmount').innerText = saved.toLocaleString('en-IN');
+        document.getElementById('completedDays').innerText = days;
+        document.getElementById('remainingDays').innerText = remaining;
+        document.getElementById('progressPercent').innerText = percent;
+        document.getElementById('progressBar').style.width = percent + '%';
+    }
+
+    function renderGrid() {
+        const grid = document.getElementById('grid');
+        const search = document.getElementById('searchInput').value.trim();
+        grid.innerHTML = '';
+
+        for (let i = 1; i <= TOTAL_DAYS; i++) {
+            const isDone = completedSet.has(i);
+            if (currentFilter === 'pending' && isDone) continue;
+            if (currentFilter === 'done' && !isDone) continue;
+            if (search && !String(i).includes(search)) continue;
+
+            const card = document.createElement('div');
+            card.className = 'amount-card' + (isDone ? ' disabled' : '');
+            card.innerHTML = `<div class="num">৳${i}</div><div class="sub">${isDone ? 'জমা হয়েছে ✓' : 'দিন ' + i}</div>`;
+            if (!isDone) {
+                card.onclick = () => confirmAmount(i);
+            }
+            grid.appendChild(card);
+        }
+    }
+
+    function confirmAmount(amount) {
+        document.getElementById('confirmText').innerText = `আপনি কি নিশ্চিত যে ৳${amount} টাকা জমা দিয়েছেন? এটি লক হয়ে যাবে এবং আর পরিবর্তন করা যাবে না।`;
+        document.getElementById('confirmBtn').onclick = async () => {
+            completedSet.add(amount);
+            updateStats();
+            renderGrid();
+            closeModal('confirmModal');
+            await saveToGitHub();
+        };
+        document.getElementById('confirmModal').style.display = 'flex';
+    }
+
+    function setFilter(type, btn) {
+        currentFilter = type;
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderGrid();
+    }
+
+    function openConfigModal() {
+        const { user, repo, token } = getConfig();
+        document.getElementById('ghUser').value = user;
+        document.getElementById('ghRepo').value = repo;
+        document.getElementById('ghToken').value = token;
+        document.getElementById('configModal').style.display = 'flex';
+    }
+
+    function saveConfig() {
+        localStorage.setItem('gh_user', document.getElementById('ghUser').value.trim());
+        localStorage.setItem('gh_repo', document.getElementById('ghRepo').value.trim());
+        localStorage.setItem('gh_token', document.getElementById('ghToken').value.trim());
+        closeModal('configModal');
+        loadFromGitHub();
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+
+    async function resetAll() {
+        if (!confirm('আপনি কি নিশ্চিত যে সব হিসাব মুছে নতুন করে শুরু করতে চান?')) return;
+        completedSet.clear();
+        updateStats();
+        renderGrid();
+        await saveToGitHub();
+    }
+
+    // Start app
+    loadFromGitHub();
+</script>
+</body>
+</html>
