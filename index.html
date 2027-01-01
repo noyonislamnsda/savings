@@ -29,7 +29,7 @@ body{background:var(--bg);color:var(--text);padding:20px}
 .card{border:2px solid var(--border);background:#fff;border-radius:12px;padding:12px 5px;text-align:center;cursor:pointer;transition:.2s;user-select:none}
 .card:hover{transform:translateY(-2px);border-color:var(--primary)}
 .card .amount{font-size:17px;font-weight:700}.card .day{font-size:11px;color:var(--muted)}
-.card.completed{background:var(--primary);border-color:var(--primary-dark);color:#fff}.card.completed .day{color:#d1fae5}
+.card.completed{background:var(--primary);border-color:var(--primary-dark);color:#fff;pointer-events:none;cursor:default;opacity:.92}.card.completed .day{color:#d1fae5}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;z-index:100;padding:15px}
 .modal-content{background:#fff;padding:25px;border-radius:16px;width:100%;max-width:420px;max-height:92vh;overflow:auto}
 .modal-content h3{margin-bottom:15px}.form-group{margin-bottom:12px}.form-group label{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
@@ -130,7 +130,7 @@ async function saveToGitHub(retry){
 }
 async function toggleAmount(amount){
  const done=completed.has(amount);
- // click toggles; click again to undo
+ if(done)return; // selected items are disabled
  done?completed.delete(amount):completed.add(amount);
  localStorage.setItem('savings365_completed',JSON.stringify([...completed]));
  renderGrid();
