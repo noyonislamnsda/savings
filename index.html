@@ -130,7 +130,7 @@ async function saveToGitHub(retry){
 }
 async function toggleAmount(amount){
  const done=completed.has(amount);
- if(!confirm(done?('৳ '+bn(amount)+' আবার বাকি হিসেবে রাখবেন?'):('আজ ৳ '+bn(amount)+' জমা করেছেন?')))return;
+ // click toggles; click again to undo
  done?completed.delete(amount):completed.add(amount);
  localStorage.setItem('savings365_completed',JSON.stringify([...completed]));
  renderGrid();
